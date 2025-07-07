@@ -1,9 +1,7 @@
 # Copyright (c) Jupyter Development Team.
 # Distributed under the terms of the Modified BSD License.
-
 # Configuration file for JupyterHub
 import os
-
 c = get_config()  # noqa: F821
 
 # We rely on environment variables to configure JupyterHub so that we
@@ -22,7 +20,7 @@ c.DockerSpawner.use_internal_ip = True
 c.DockerSpawner.network_name = network_name
 
 # Explicitly set notebook directory because we'll be mounting a volume to it.
-# Most `jupyter/docker-stacks` *-notebook images run the Notebook server as
+# Most `jupyter/docker-stacks`-notebook images run the Notebook server as
 # user `jovyan`, and set the notebook directory to `/home/jovyan/work`.
 # We follow the same convention.
 notebook_dir = os.environ.get("DOCKER_NOTEBOOK_DIR", "/home/jovyan/work")
@@ -59,3 +57,20 @@ c.NativeAuthenticator.open_signup = True
 admin = os.environ.get("JUPYTERHUB_ADMIN")
 if admin:
     c.Authenticator.admin_users = [admin]
+
+# CORS Configuration for frontend integration
+c.JupyterHub.tornado_settings = {
+    'headers': {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Requested-With',
+        'Access-Control-Allow-Credentials': 'true',
+    }
+}
+
+# Additional CORS settings for the spawned notebook servers
+c.DockerSpawner.args = [
+    '--ServerApp.allow_origin=*',
+    '--ServerApp.allow_credentials=True',
+    '--ServerApp.disable_check_xsrf=True'
+]
