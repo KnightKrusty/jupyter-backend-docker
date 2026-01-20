@@ -29,3 +29,12 @@ Notes
 - The prototype includes a Zustand store and virtualized cell rendering with `react-window`.
 - The Jupyter integration utilities are scaffolded; to run code you must have the Jupyter backend running as described in your assignment and a valid token.
 - See `DESIGN.md` for architecture details and decisions.
+
+Requirements
+------------
+- Node.js 18 or newer (Node 22 recommended). Use `nvm use` or install Node 22.
+
+Local run notes
+---------------
+- If you see errors about `crypto.getRandomValues` or Vite, ensure your active `node -v` is >= 18.
+
