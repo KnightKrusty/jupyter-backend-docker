@@ -14,7 +14,12 @@ export default function KernelSelector() {
       try {
         const user = selectedUser || 'admin'
         const res = await listKernels(user)
-        if (mounted) setKernels(res as any[])
+        // Ensure we only set an array; handle error payloads or single-object responses
+        const data = Array.isArray(res) ? res : (res && (res.kernels || res.items || []))
+        if (!Array.isArray(data)) {
+          console.warn('Unexpected kernels response:', res)
+        }
+        if (mounted) setKernels(Array.isArray(data) ? data : [])
       } catch (e) {
         setKernels([])
       }

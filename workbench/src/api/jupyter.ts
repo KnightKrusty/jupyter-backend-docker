@@ -3,7 +3,13 @@ import axios from 'axios'
 function getRuntimeConfig() {
   // allow runtime override via localStorage (set by UI)
   const env: any = (import.meta as any).env || {}
-  const hub = (typeof window !== 'undefined' && localStorage.getItem('workbench.hubUrl')) || env.VITE_JUPYTER_HUB_URL || 'http://localhost:8000'
+  let hub = (typeof window !== 'undefined' && localStorage.getItem('workbench.hubUrl')) || env.VITE_JUPYTER_HUB_URL || 'http://localhost:8000'
+  // normalize: ensure hub has a protocol so axios treats it as an absolute URL
+  if (hub && !/^https?:\/\//i.test(hub)) {
+    hub = 'http://' + hub
+  }
+  // strip trailing slash for consistency
+  hub = hub.replace(/\/$/, '')
   const token = (typeof window !== 'undefined' && localStorage.getItem('workbench.token')) || env.VITE_JUPYTER_TOKEN || ''
   const hmacKey = (typeof window !== 'undefined' && localStorage.getItem('workbench.hmacKey')) || env.VITE_JUPYTER_HMAC_KEY || ''
   return { hub, token, hmacKey }
@@ -37,8 +43,19 @@ export async function updateCellOnServer(user: string, path: string, code: strin
 export function buildKernelWebsocketUrl(user: string, kernelId: string, token?: string) {
   const cfg = getRuntimeConfig()
   const t = token || cfg.token
-  const base = cfg.hub.replace(/^http/, 'ws')
-  return `${base}/user/${user}/api/kernels/${kernelId}/channels?token=${t}`
+  // Build absolute URL using the URL API, then switch protocol to ws/wss
+  try {
+    const url = new URL(`/user/${encodeURIComponent(user)}/api/kernels/${encodeURIComponent(kernelId)}/channels`, cfg.hub)
+    // swap protocol
+    if (url.protocol === 'https:') url.protocol = 'wss:'
+    else url.protocol = 'ws:'
+    if (t) url.searchParams.set('token', t)
+    return url.toString()
+  } catch (e) {
+    // fallback to simple string concat
+    const base = cfg.hub.replace(/^http/, 'ws')
+    return `${base}/user/${user}/api/kernels/${kernelId}/channels${t ? `?token=${t}` : ''}`
+  }
 }
 
 export async function createKernel(user: string, kernelName = 'python3') {

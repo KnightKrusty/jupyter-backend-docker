@@ -1,4 +1,4 @@
-import create from 'zustand'
+import { create } from 'zustand'
 import { devtools } from 'zustand/middleware'
 import { Notebook, Cell } from '../types'
 import { v4 as uuid } from 'uuid'

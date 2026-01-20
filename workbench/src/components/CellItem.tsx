@@ -9,7 +9,6 @@ type Props = {
   notebookId: string
   cell: Cell
   index: number
-  dragHandleProps?: any
 }
 
 export default function CellItem({ notebookId, cell, index }: Props) {
@@ -62,7 +61,13 @@ export default function CellItem({ notebookId, cell, index }: Props) {
 
   const run = async () => {
     update(notebookId, cell.id, local)
-    await mutation.mutateAsync()
+    try {
+      await mutation.mutateAsync()
+    } catch (e: any) {
+      // non-fatal: server-side notebook/content update may not be available in all envs
+      console.warn('updateCellOnServer failed:', e)
+      updateCellOutput(notebookId, cell.id, '\n(warning) failed to persist cell to server: ' + (e.message || String(e)) + '\n')
+    }
 
     try {
       setCellStatus(notebookId, cell.id, 'running')
@@ -72,6 +77,7 @@ export default function CellItem({ notebookId, cell, index }: Props) {
       if (!kId) {
         const k = await createKernel('admin')
         kId = k.id || k.kernel_id || k.name
+        if (!kId) throw new Error('Kernel creation returned no id')
         setKernelId(kId)
         const url = buildKernelWebsocketUrl('admin', kId)
         setKernelUrl(url)
@@ -108,7 +114,7 @@ export default function CellItem({ notebookId, cell, index }: Props) {
           <div className={`text-xs px-2 py-0.5 rounded ${cell.status === 'running' ? 'bg-yellow-100 text-yellow-800' : cell.status === 'done' ? 'bg-green-100 text-green-800' : cell.status === 'error' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-700'}`}>{cell.status || 'idle'}</div>
         </div>
         <div className="flex items-center gap-2">
-          <div {...(dragHandleProps || {})} className="cursor-grab p-1 text-gray-400 hover:text-gray-700">≡</div>
+            <div className="cursor-grab p-1 text-gray-400 hover:text-gray-700">≡</div>
           <button className="text-sm text-red-500" onClick={() => deleteCell(notebookId, cell.id)}>Delete</button>
           <button className="text-sm bg-blue-600 text-white px-2 py-1 rounded" onClick={run}>Run</button>
         </div>
