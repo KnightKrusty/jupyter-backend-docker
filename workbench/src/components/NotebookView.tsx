@@ -45,8 +45,19 @@ export default function NotebookView() {
       transition,
       ...style,
     }
+    // Provide drag handle props to the child component so it can render a small handle
+    if (React.isValidElement(children)) {
+      const childWithProps = React.cloneElement(children as React.ReactElement, {
+        dragHandleProps: { ...attributes, ...listeners }
+      })
+      return (
+        <div ref={setNodeRef} style={dndStyle}>
+          {childWithProps}
+        </div>
+      )
+    }
     return (
-      <div ref={setNodeRef} style={dndStyle} {...attributes} {...listeners}>
+      <div ref={setNodeRef} style={dndStyle}>
         {children}
       </div>
     )

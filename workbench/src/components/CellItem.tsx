@@ -9,6 +9,7 @@ type Props = {
   notebookId: string
   cell: Cell
   index: number
+  dragHandleProps?: any
 }
 
 export default function CellItem({ notebookId, cell, index }: Props) {
@@ -80,7 +81,19 @@ export default function CellItem({ notebookId, cell, index }: Props) {
 
       // Build execute message and send via websocket
       const execMsg = makeExecuteMessage(local, sessionId)
-      send(execMsg)
+      // Sign message if server provided hmac key
+      try {
+        const signed = await (await import('../api/jupyter')).signMessageIfNeeded(execMsg)
+        if (signed.signature) {
+          // include signature in the envelope
+          send({ ...execMsg, signature: signed.signature })
+        } else {
+          send(execMsg)
+        }
+      } catch (e) {
+        // fallback
+        send(execMsg)
+      }
     } catch (err: any) {
       updateCellOutput(notebookId, cell.id, '\nError starting kernel or sending execute: ' + (err.message || String(err)) + '\n')
       setCellStatus(notebookId, cell.id, 'error')
@@ -90,15 +103,19 @@ export default function CellItem({ notebookId, cell, index }: Props) {
   return (
     <div className="p-3 bg-white rounded shadow mb-3">
       <div className="flex justify-between items-start">
-        <div className="text-xs text-gray-500">Cell #{index + 1}</div>
-        <div className="space-x-2">
+        <div className="flex items-center gap-3">
+          <div className="text-xs text-gray-500">Cell #{index + 1}</div>
+          <div className={`text-xs px-2 py-0.5 rounded ${cell.status === 'running' ? 'bg-yellow-100 text-yellow-800' : cell.status === 'done' ? 'bg-green-100 text-green-800' : cell.status === 'error' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-700'}`}>{cell.status || 'idle'}</div>
+        </div>
+        <div className="flex items-center gap-2">
+          <div {...(dragHandleProps || {})} className="cursor-grab p-1 text-gray-400 hover:text-gray-700">≡</div>
           <button className="text-sm text-red-500" onClick={() => deleteCell(notebookId, cell.id)}>Delete</button>
           <button className="text-sm bg-blue-600 text-white px-2 py-1 rounded" onClick={run}>Run</button>
         </div>
       </div>
       <textarea className="w-full mt-2 p-2 border rounded h-24 font-mono text-sm" value={local} onChange={e => setLocal(e.target.value)} />
       <div className="mt-2 text-sm text-gray-600">Output:</div>
-      <pre className="mt-1 p-2 bg-gray-50 rounded text-sm">{cell.output || ''}</pre>
+      <pre className="mt-1 p-2 bg-gray-50 rounded text-sm whitespace-pre-wrap">{cell.output || ''}</pre>
     </div>
   )
 }

@@ -1,13 +1,19 @@
 import React from 'react'
 import NotebookList from './components/NotebookList'
 import NotebookView from './components/NotebookView'
+import ConfigPanel from './components/ConfigPanel'
+import KernelSelector from './components/KernelSelector'
 
 export default function App() {
   return (
-    <div className="min-h-screen flex">
-      <div className="p-6">
+    <div className="min-h-screen flex bg-gray-50">
+      <div className="p-6 w-full">
         <div className="container flex gap-6">
-          <NotebookList />
+          <div className="w-64">
+            <ConfigPanel />
+            <KernelSelector />
+            <NotebookList />
+          </div>
           <div className="flex-1 bg-transparent">
             <NotebookView />
           </div>

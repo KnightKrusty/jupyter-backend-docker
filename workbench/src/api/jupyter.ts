@@ -1,11 +1,18 @@
 import axios from 'axios'
 
-const HUB_URL = process.env.VITE_JUPYTER_HUB_URL || 'http://localhost:8000'
-const TOKEN = process.env.VITE_JUPYTER_TOKEN || ''
+function getRuntimeConfig() {
+  // allow runtime override via localStorage (set by UI)
+  const hub = (typeof window !== 'undefined' && localStorage.getItem('workbench.hubUrl')) || process.env.VITE_JUPYTER_HUB_URL || 'http://localhost:8000'
+  const token = (typeof window !== 'undefined' && localStorage.getItem('workbench.token')) || process.env.VITE_JUPYTER_TOKEN || ''
+  const hmacKey = (typeof window !== 'undefined' && localStorage.getItem('workbench.hmacKey')) || process.env.VITE_JUPYTER_HMAC_KEY || ''
+  return { hub, token, hmacKey }
+}
+
+const cfg = getRuntimeConfig()
 
 const api = axios.create({
-  baseURL: HUB_URL,
-  headers: TOKEN ? { Authorization: `token ${TOKEN}` } : undefined,
+  baseURL: cfg.hub,
+  headers: cfg.token ? { Authorization: `token ${cfg.token}` } : undefined,
 })
 
 export async function createNotebook(title: string) {
@@ -60,4 +67,28 @@ export function makeExecuteMessage(code: string, sessionId: string) {
       allow_stdin: false
     }
   }
+}
+
+export async function signMessageIfNeeded(payload: any) {
+  const { hmacKey } = getRuntimeConfig()
+  if (!hmacKey) return { payload }
+
+  // Jupyter signs the message by HMAC-SHA256 over the concatenation of JSON strings for
+  // header, parent_header, metadata, content (in that order) separated by '|' or just concatenated.
+  // We'll follow the common approach: sign header|parent_header|metadata|content JSON strings.
+
+  const enc = new TextEncoder()
+  const header = JSON.stringify(payload.header || {})
+  const parent = JSON.stringify(payload.parent_header || {})
+  const metadata = JSON.stringify(payload.metadata || {})
+  const content = JSON.stringify(payload.content || {})
+  const toSign = header + parent + metadata + content
+
+  // Web Crypto API for HMAC-SHA256
+  const keyData = enc.encode(hmacKey)
+  const cryptoKey = await crypto.subtle.importKey('raw', keyData, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const sig = await crypto.subtle.sign('HMAC', cryptoKey, enc.encode(toSign))
+  const sigArr = Array.from(new Uint8Array(sig))
+  const hex = sigArr.map(b => b.toString(16).padStart(2, '0')).join('')
+  return { payload, signature: hex }
 }
