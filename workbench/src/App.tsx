@@ -3,6 +3,7 @@ import NotebookList from './components/NotebookList'
 import NotebookView from './components/NotebookView'
 import ConfigPanel from './components/ConfigPanel'
 import KernelSelector from './components/KernelSelector'
+import UserSelector from './components/UserSelector'
 
 export default function App() {
   return (
