@@ -1,0 +1,104 @@
+import React, { useState } from 'react'
+import { Cell } from '../types'
+import { useMutation } from '@tanstack/react-query'
+import { updateCellOnServer, createKernel, buildKernelWebsocketUrl, makeExecuteMessage } from '../api/jupyter'
+import { useWebsocketRunnerRef } from '../hooks/useWebsocketRunner'
+import { useNotebookStore } from '../store/useNotebookStore'
+
+type Props = {
+  notebookId: string
+  cell: Cell
+  index: number
+}
+
+export default function CellItem({ notebookId, cell, index }: Props) {
+  const [local, setLocal] = useState(cell.code)
+  const update = useNotebookStore(s => s.updateCellCode)
+  const deleteCell = useNotebookStore(s => s.deleteCell)
+  const updateCellOutput = useNotebookStore(s => s.updateCellOutput)
+  const setCellStatus = useNotebookStore(s => s.setCellStatus)
+
+  const mutation = useMutation(async () => {
+    // For the prototype, call updateCellOnServer with placeholders
+    await updateCellOnServer('admin', `notebook-${notebookId}-cell-${cell.id}.py`, local)
+  })
+
+  const [kernelId, setKernelId] = useState<string | null>(null)
+  const [kernelUrl, setKernelUrl] = useState<string | undefined>(undefined)
+  const [sessionId] = useState(() => `sess-${Math.random().toString(36).slice(2)}`)
+
+  const { send, wsRef } = useWebsocketRunnerRef(kernelUrl, {
+    onOpen: () => {
+      setCellStatus(notebookId, cell.id, 'running')
+      updateCellOutput(notebookId, cell.id, '\n--- connected to kernel ---\n')
+    },
+    onMessage: (m: any) => {
+      // Jupyter kernel messages follow a header/msg_type/content structure
+      const msgType = m.header?.msg_type || m.msg_type
+      if (!msgType) return
+      if (msgType === 'stream') {
+        const txt = m.content?.text || ''
+        updateCellOutput(notebookId, cell.id, txt)
+      } else if (msgType === 'execute_result') {
+        const data = m.content?.data
+        const txt = (data && (data['text/plain'] || JSON.stringify(data))) || ''
+        updateCellOutput(notebookId, cell.id, txt + '\n')
+      } else if (msgType === 'error') {
+        const tb = (m.content?.traceback || []).join('\n')
+        updateCellOutput(notebookId, cell.id, tb + '\n')
+        setCellStatus(notebookId, cell.id, 'error')
+      } else if (msgType === 'status') {
+        const state = m.content?.execution_state
+        if (state === 'idle') setCellStatus(notebookId, cell.id, 'done')
+        else setCellStatus(notebookId, cell.id, 'running')
+      }
+    },
+    onClose: () => {
+      updateCellOutput(notebookId, cell.id, '\n--- websocket closed ---\n')
+      setCellStatus(notebookId, cell.id, 'idle')
+    }
+  })
+
+  const run = async () => {
+    update(notebookId, cell.id, local)
+    await mutation.mutateAsync()
+
+    try {
+      setCellStatus(notebookId, cell.id, 'running')
+
+      // Ensure kernel exists
+      let kId = kernelId
+      if (!kId) {
+        const k = await createKernel('admin')
+        kId = k.id || k.kernel_id || k.name
+        setKernelId(kId)
+        const url = buildKernelWebsocketUrl('admin', kId)
+        setKernelUrl(url)
+        // wait a short moment for ws to open
+        await new Promise(r => setTimeout(r, 400))
+      }
+
+      // Build execute message and send via websocket
+      const execMsg = makeExecuteMessage(local, sessionId)
+      send(execMsg)
+    } catch (err: any) {
+      updateCellOutput(notebookId, cell.id, '\nError starting kernel or sending execute: ' + (err.message || String(err)) + '\n')
+      setCellStatus(notebookId, cell.id, 'error')
+    }
+  }
+
+  return (
+    <div className="p-3 bg-white rounded shadow mb-3">
+      <div className="flex justify-between items-start">
+        <div className="text-xs text-gray-500">Cell #{index + 1}</div>
+        <div className="space-x-2">
+          <button className="text-sm text-red-500" onClick={() => deleteCell(notebookId, cell.id)}>Delete</button>
+          <button className="text-sm bg-blue-600 text-white px-2 py-1 rounded" onClick={run}>Run</button>
+        </div>
+      </div>
+      <textarea className="w-full mt-2 p-2 border rounded h-24 font-mono text-sm" value={local} onChange={e => setLocal(e.target.value)} />
+      <div className="mt-2 text-sm text-gray-600">Output:</div>
+      <pre className="mt-1 p-2 bg-gray-50 rounded text-sm">{cell.output || ''}</pre>
+    </div>
+  )
+}
