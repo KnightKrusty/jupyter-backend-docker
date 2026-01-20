@@ -2,21 +2,21 @@ import axios from 'axios'
 
 function getRuntimeConfig() {
   // allow runtime override via localStorage (set by UI)
-  const hub = (typeof window !== 'undefined' && localStorage.getItem('workbench.hubUrl')) || process.env.VITE_JUPYTER_HUB_URL || 'http://localhost:8000'
-  const token = (typeof window !== 'undefined' && localStorage.getItem('workbench.token')) || process.env.VITE_JUPYTER_TOKEN || ''
-  const hmacKey = (typeof window !== 'undefined' && localStorage.getItem('workbench.hmacKey')) || process.env.VITE_JUPYTER_HMAC_KEY || ''
+  const env: any = (import.meta as any).env || {}
+  const hub = (typeof window !== 'undefined' && localStorage.getItem('workbench.hubUrl')) || env.VITE_JUPYTER_HUB_URL || 'http://localhost:8000'
+  const token = (typeof window !== 'undefined' && localStorage.getItem('workbench.token')) || env.VITE_JUPYTER_TOKEN || ''
+  const hmacKey = (typeof window !== 'undefined' && localStorage.getItem('workbench.hmacKey')) || env.VITE_JUPYTER_HMAC_KEY || ''
   return { hub, token, hmacKey }
 }
 
-const cfg = getRuntimeConfig()
-
-const api = axios.create({
-  baseURL: cfg.hub,
-  headers: cfg.token ? { Authorization: `token ${cfg.token}` } : undefined,
-})
+function getApi() {
+  const cfg = getRuntimeConfig()
+  return axios.create({ baseURL: cfg.hub, headers: cfg.token ? { Authorization: `token ${cfg.token}` } : undefined })
+}
 
 export function getRuntimeUser() {
-  return (typeof window !== 'undefined' && localStorage.getItem('workbench.user')) || process.env.VITE_JUPYTER_USER || 'admin'
+  const env: any = (import.meta as any).env || {}
+  return (typeof window !== 'undefined' && localStorage.getItem('workbench.user')) || env.VITE_JUPYTER_USER || 'admin'
 }
 
 export async function createNotebook(title: string) {
@@ -29,24 +29,28 @@ export async function updateCellOnServer(user: string, path: string, code: strin
   // Simplified: update content via Jupyter Contents API
   const url = `/user/${user}/api/contents/${path}`
   const body = { type: 'file', format: 'text', content: code }
+  const api = getApi()
   const res = await api.put(url, body)
   return res.data
 }
 
 export function buildKernelWebsocketUrl(user: string, kernelId: string, token?: string) {
-  const t = token || TOKEN
-  const base = HUB_URL.replace(/^http/, 'ws')
+  const cfg = getRuntimeConfig()
+  const t = token || cfg.token
+  const base = cfg.hub.replace(/^http/, 'ws')
   return `${base}/user/${user}/api/kernels/${kernelId}/channels?token=${t}`
 }
 
 export async function createKernel(user: string, kernelName = 'python3') {
   const url = `/user/${user}/api/kernels`
+  const api = getApi()
   const res = await api.post(url, { name: kernelName })
   return res.data
 }
 
 export async function listKernels(user: string) {
   const url = `/user/${user}/api/kernels`
+  const api = getApi()
   const res = await api.get(url)
   return res.data
 }
