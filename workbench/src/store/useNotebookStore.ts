@@ -8,6 +8,8 @@ type State = {
   selectedNotebookId?: string
   selectedKernelId?: string | null
   setSelectedKernelId: (k?: string | null) => void
+  selectedUser?: string | null
+  setSelectedUser: (u?: string | null) => void
   addNotebook: (title?: string) => string
   selectNotebook: (id: string) => void
   addCell: (notebookId: string, code?: string) => string
@@ -41,6 +43,11 @@ export const useNotebookStore = create<State>()(
       selectedKernelId: initial.selectedKernelId || null,
       setSelectedKernelId: (k?: string | null) => {
         set({ selectedKernelId: k || null })
+        persist()
+      },
+      selectedUser: initial.selectedUser || null,
+      setSelectedUser: (u?: string | null) => {
+        set({ selectedUser: u || null })
         persist()
       },
       addNotebook: (title = 'Untitled') => {

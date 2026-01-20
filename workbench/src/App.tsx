@@ -11,6 +11,7 @@ export default function App() {
         <div className="container flex gap-6">
           <div className="w-64">
             <ConfigPanel />
+            <UserSelector />
             <KernelSelector />
             <NotebookList />
           </div>

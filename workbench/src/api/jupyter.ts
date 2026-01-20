@@ -15,6 +15,10 @@ const api = axios.create({
   headers: cfg.token ? { Authorization: `token ${cfg.token}` } : undefined,
 })
 
+export function getRuntimeUser() {
+  return (typeof window !== 'undefined' && localStorage.getItem('workbench.user')) || process.env.VITE_JUPYTER_USER || 'admin'
+}
+
 export async function createNotebook(title: string) {
   // Prototype: create a notebook by creating a user notebook directory or a file
   // For the assignment, we assume the Jupyter server is configured and accessible

@@ -7,11 +7,13 @@ export default function KernelSelector() {
   const selected = useNotebookStore(s => s.selectedKernelId)
   const setSelected = useNotebookStore(s => s.setSelectedKernelId)
 
+  const selectedUser = useNotebookStore(s => s.selectedUser)
   useEffect(() => {
     let mounted = true
     async function load() {
       try {
-        const res = await listKernels('admin')
+        const user = selectedUser || 'admin'
+        const res = await listKernels(user)
         if (mounted) setKernels(res as any[])
       } catch (e) {
         setKernels([])
@@ -19,7 +21,7 @@ export default function KernelSelector() {
     }
     load()
     return () => { mounted = false }
-  }, [])
+  }, [selectedUser])
 
   return (
     <div className="p-3 bg-white rounded shadow mb-4">
